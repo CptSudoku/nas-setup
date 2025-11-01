@@ -1,0 +1,126 @@
+# =============================================================================
+# NAS Media Server Configuration
+# =============================================================================
+#
+# CONFIGURATION:
+# Set the base path for all data in the .env file
+# Edit .env and add/change: DATA_PATH=/home/Auryn/nas_data
+#
+# Or override with environment variable:
+#   export DATA_PATH=/your/custom/path && docker-compose up -d
+# =============================================================================
+
+services:
+  jellyfin:
+    image: jellyfin/jellyfin
+    container_name: jellyfin
+    user: 501:20
+    ports:
+      - 8096:8096/tcp
+      - 7359:7359/udp
+    volumes:
+      - ${DATA_PATH:-/home/Auryn/nas_data}/config/jellyfin:/config
+      - ${DATA_PATH:-/home/Auryn/nas_data}/cache/jellyfin:/cache
+      - type: bind
+        source: ${DATA_PATH:-/home/Auryn/nas_data}/media
+        target: /media
+    restart: 'unless-stopped'
+    environment:
+      - JELLYFIN_PublishedServerUrl=http://192.168.1.100:8096
+      - TZ=Europe/London
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+
+  jellyseerr:
+    image: fallenbagel/jellyseerr:latest
+    container_name: jellyseerr
+    environment:
+      - LOG_LEVEL=debug
+      - TZ=Europe/London
+    ports:
+      - 5055:5055
+    volumes:
+      - ${DATA_PATH:-/home/Auryn/nas_data}/config/jellyseerr:/app/config
+    restart: unless-stopped
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    network_mode: "service:gluetun"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/London
+    volumes:
+      - ${DATA_PATH:-/home/Auryn/nas_data}/config/sonarr:/config
+      - ${DATA_PATH:-/home/Auryn/nas_data}/media/tv:/tv
+      - ${DATA_PATH:-/home/Auryn/nas_data}/downloads:/downloads
+    restart: unless-stopped
+    depends_on:
+      - gluetun
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    network_mode: "service:gluetun"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/London
+    volumes:
+      - ${DATA_PATH:-/home/Auryn/nas_data}/config/radarr:/config
+      - ${DATA_PATH:-/home/Auryn/nas_data}/media/movies:/movies
+      - ${DATA_PATH:-/home/Auryn/nas_data}/downloads:/downloads
+    restart: unless-stopped
+    depends_on:
+      - gluetun
+
+  sabnzbd:
+    image: lscr.io/linuxserver/sabnzbd:latest
+    container_name: sabnzbd
+    network_mode: "service:gluetun"
+    environment:
+      - PUID=501
+      - PGID=20
+      - TZ=Europe/London
+    volumes:
+      - ${DATA_PATH:-/home/Auryn/nas_data}/config/sabnzbd:/config
+      - ${DATA_PATH:-/home/Auryn/nas_data}/downloads/incomplete:/incomplete-downloads
+      - ${DATA_PATH:-/home/Auryn/nas_data}/downloads:/downloads
+    restart: unless-stopped
+    depends_on:
+      - gluetun
+
+  gluetun:
+    image: qmcgaw/gluetun
+    container_name: gluetun
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    ports:
+      - 8888:8888/tcp # HTTP proxy
+      - 8388:8388/tcp # Shadowsocks
+      - 8388:8388/udp # Shadowsocks
+      - 8080:8080     # SABnzbd
+      - 8989:8989     # Sonarr
+      - 7878:7878     # Radarr
+    volumes:
+      - ${DATA_PATH:-/home/Auryn/nas_data}/config/gluetun:/gluetun
+    environment:
+      # See https://github.com/qdm12/gluetun-wiki/tree/main/setup#setup
+      - VPN_SERVICE_PROVIDER=nordvpn
+      - VPN_TYPE=openvpn
+      # OpenVPN with Access Token (recommended) or Username/Password:
+      # Option 1: Use Access Token (set NORDVPN_ACCESS_TOKEN in .env)
+      - OPENVPN_USER=${NORDVPN_ACCESS_TOKEN:-${NORDVPN_USER}}
+      - OPENVPN_PASSWORD=${NORDVPN_PASSWORD:-}
+      # Option 2: Use Username/Password (set NORDVPN_USER and NORDVPN_PASSWORD in .env)
+      # The above will prefer token if set, otherwise fall back to username/password
+      # Timezone for accurate log times
+      - TZ=Europe/London
+      # Server list updater
+      # See https://github.com/qdm12/gluetun-wiki/blob/main/setup/servers.md#update-the-vpn-servers-list
+      - UPDATER_PERIOD=24h
+      - SERVER_COUNTRIES=Netherlands
+    restart: unless-stopped

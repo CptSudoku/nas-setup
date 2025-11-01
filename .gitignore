@@ -1,0 +1,16 @@
+# Environment variables with sensitive credentials
+.env
+
+# Docker volumes and data (if you accidentally copy them here)
+nas_data/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
