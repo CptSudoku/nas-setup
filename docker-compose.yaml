@@ -14,7 +14,7 @@ services:
   jellyfin:
     image: jellyfin/jellyfin
     container_name: jellyfin
-    user: 501:20
+    user: 1000:10
     ports:
       - 8096:8096/tcp
       - 7359:7359/udp
@@ -49,7 +49,7 @@ services:
     network_mode: "service:gluetun"
     environment:
       - PUID=1000
-      - PGID=1000
+      - PGID=10
       - TZ=Europe/London
     volumes:
       - ${DATA_PATH:-/home/Auryn/nas_data}/config/sonarr:/config
@@ -65,7 +65,7 @@ services:
     network_mode: "service:gluetun"
     environment:
       - PUID=1000
-      - PGID=1000
+      - PGID=10
       - TZ=Europe/London
     volumes:
       - ${DATA_PATH:-/home/Auryn/nas_data}/config/radarr:/config
@@ -80,8 +80,8 @@ services:
     container_name: sabnzbd
     network_mode: "service:gluetun"
     environment:
-      - PUID=501
-      - PGID=20
+      - PUID=1000
+      - PGID=10
       - TZ=Europe/London
     volumes:
       - ${DATA_PATH:-/home/Auryn/nas_data}/config/sabnzbd:/config
@@ -111,12 +111,11 @@ services:
       # See https://github.com/qdm12/gluetun-wiki/tree/main/setup#setup
       - VPN_SERVICE_PROVIDER=nordvpn
       - VPN_TYPE=openvpn
-      # OpenVPN with Access Token (recommended) or Username/Password:
-      # Option 1: Use Access Token (set NORDVPN_ACCESS_TOKEN in .env)
-      - OPENVPN_USER=${NORDVPN_ACCESS_TOKEN:-${NORDVPN_USER}}
-      - OPENVPN_PASSWORD=${NORDVPN_PASSWORD:-}
-      # Option 2: Use Username/Password (set NORDVPN_USER and NORDVPN_PASSWORD in .env)
-      # The above will prefer token if set, otherwise fall back to username/password
+      # OpenVPN requires NordVPN Service Credentials (NOT access token)
+      # Get these from: https://my.nordaccount.com/dashboard/nordvpn/
+      # Under "Manual setup" -> "Service credentials"
+      - OPENVPN_USER=${NORDVPN_SERVICE_USERNAME}
+      - OPENVPN_PASSWORD=${NORDVPN_SERVICE_PASSWORD}
       # Timezone for accurate log times
       - TZ=Europe/London
       # Server list updater
