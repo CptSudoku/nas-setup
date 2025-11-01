@@ -24,6 +24,10 @@ services:
       - type: bind
         source: ${DATA_PATH:-/home/Auryn/nas_data}/media
         target: /media
+    devices:
+      # Hardware transcoding support (Intel QuickSync, AMD, NVIDIA)
+      # Uncomment if you have issues with hardware transcoding:
+      - /dev/dri:/dev/dri
     restart: 'unless-stopped'
     environment:
       - JELLYFIN_PublishedServerUrl=http://192.168.1.100:8096
