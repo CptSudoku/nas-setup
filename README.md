@@ -53,7 +53,35 @@ Verify the structure was created:
 tree -L 3 /home/Auryn/nas_data
 ```
 
-### 1. Configure Base Path (Optional)
+Fix permissions:
+```bash
+sudo chown -R $(id -u):$(id -g) /home/Auryn/nas_data
+```
+
+### 1. Setup Docker Permissions
+
+Add your user to the docker group so you can run docker commands without sudo:
+
+```bash
+sudo usermod -aG docker $USER
+```
+
+**Important:** Log out and log back in via SSH for this change to take effect:
+
+```bash
+exit
+# Then SSH back in
+ssh Auryn@your-nas-ip
+```
+
+Verify docker access works:
+```bash
+docker ps
+```
+
+If this works without `sudo`, you're ready to continue!
+
+### 2. Configure Base Path (Optional)
 
 The default data path is `/home/Auryn/nas_data/`. To change it, edit the `.env` file:
 
@@ -66,38 +94,32 @@ Change the `DATA_PATH` variable to your preferred location:
 DATA_PATH=/your/custom/path
 ```
 
-### 2. Configure NordVPN Credentials
+### 3. Configure NordVPN Service Credentials
 
-Edit the `.env` file and add your NordVPN credentials:
+**IMPORTANT:** You need **Service Credentials** (username/password), NOT the access token!
+
+Edit the `.env` file and add your NordVPN service credentials:
 
 ```bash
 nano .env
 ```
 
-You have two options:
-
-**Option 1: Access Token (Recommended)**
 1. Go to https://my.nordaccount.com/dashboard/nordvpn/
-2. Click "Set up NordVPN manually"
-3. Click "Generate new access token"
-4. Copy the token and set it in `.env`:
+2. Click **"Set up NordVPN manually"**
+3. Scroll down to find **"Service credentials"** section (NOT "Access token")
+4. You'll see a username (looks like: `aBcDeFgHiJkLmNoPqRsTuV`) and password
+5. Copy those values and set them in `.env`:
    ```
-   NORDVPN_ACCESS_TOKEN=your_token_here
-   ```
-
-**Option 2: Service Credentials (Username/Password)**
-1. Go to https://my.nordaccount.com/dashboard/nordvpn/
-2. Click "Set up NordVPN manually"
-3. Copy the service username and password (NOT your account login)
-4. Set them in `.env`:
-   ```
-   NORDVPN_USER=your_service_username
-   NORDVPN_PASSWORD=your_service_password
+   NORDVPN_SERVICE_USERNAME=your_service_username
+   NORDVPN_SERVICE_PASSWORD=your_service_password
    ```
 
-**Note:** If you set the access token, username/password will be ignored.
+**Note:**
+- Service credentials are different from your NordVPN account login
+- These are specifically for manual OpenVPN/IKEv2 setup
+- The "Access Token" is for apps/API and won't work with Gluetun
 
-### 3. (Optional) Customize Configuration
+### 4. (Optional) Customize Configuration
 
 If you need to change the VPN server location, edit `docker-compose.yaml`:
 
@@ -109,7 +131,7 @@ gluetun:
 
 Available countries: https://github.com/qdm12/gluetun-wiki/blob/main/setup/providers/nordvpn.md
 
-### 4. Start the Services
+### 5. Start the Services
 
 ```bash
 # Start all services
@@ -123,7 +145,7 @@ docker-compose logs -f gluetun
 docker-compose logs -f jellyfin
 ```
 
-### 5. Verify VPN Connection
+### 6. Verify VPN Connection
 
 Check that Gluetun connected successfully:
 
@@ -133,7 +155,7 @@ docker-compose logs gluetun | grep "ip"
 
 You should see your VPN IP address, not your real IP.
 
-### 6. Initial Configuration
+### 7. Initial Configuration
 
 #### Jellyfin (http://localhost:8096)
 1. Complete the setup wizard
