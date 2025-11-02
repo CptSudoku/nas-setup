@@ -8,6 +8,7 @@ A complete media server stack with Jellyfin, automated downloads, and VPN protec
 |---------|------|-------------|---------------|
 | Jellyfin | 8096 | Media server and streaming | No |
 | Jellyseerr | 5055 | Media request management | No |
+| Prowlarr | 9696 | Indexer manager (centralized) | No |
 | Sonarr | 8989 | TV show automation | Yes (via Gluetun) |
 | Radarr | 7878 | Movie automation | Yes (via Gluetun) |
 | SABnzbd | 8080 | Usenet downloader | Yes (via Gluetun) |
@@ -155,57 +156,142 @@ docker-compose logs gluetun | grep "ip"
 
 You should see your VPN IP address, not your real IP.
 
-### 7. Initial Configuration
+### 7. Initial Configuration (After `docker-compose up -d`)
 
-#### Jellyfin (http://localhost:8096)
+Follow these steps **in order** after starting all containers for the first time.
+
+#### Step 1: Jellyfin (http://localhost:8096)
 1. Complete the setup wizard
-2. Add media libraries:
-   - Movies: `/media/movies`
-   - TV Shows: `/media/tv`
-3. Configure your preferences
+2. Create admin account
+3. Add media libraries:
+   - Click **Add Media Library**
+   - Type: **Movies** → Folder: `/media/movies`
+   - Type: **Shows** → Folder: `/media/tv`
+4. Configure your preferences
 
-#### SABnzbd (http://localhost:8080)
+#### Step 2: SABnzbd (http://localhost:8080)
 1. Complete the setup wizard
-2. Configure your Usenet provider
-3. Set download folders:
-   - Temporary Download Folder: `/incomplete-downloads`
-   - Completed Download Folder: `/downloads/complete`
-4. Under "Categories", ensure TV and Movies categories save to `/downloads/complete`
+2. **Configure your Usenet provider** (EWEKA or Newshosting):
+   - Settings → Servers → Add Server
+   - Enter host, port, username, password from your provider
+3. **CRITICAL: Fix download folders** (SABnzbd defaults to wrong paths):
+   - Go to Settings (gear icon) → Folders tab
+   - **Temporary Download Folder**: Change to `/incomplete-downloads`
+   - **Completed Download Folder**: Change to `/downloads/complete`
+   - **Important**: Use these exact paths, NOT `/config/Downloads/...`
+   - Click **Save Changes** at the bottom
+4. Settings → Categories:
+   - Create category "tv" → Folder: `/downloads/complete`
+   - Create category "movies" → Folder: `/downloads/complete`
+5. **Test download** with legal test file (under Status):
+   - Verify VPN IP is shown (NOT your real IP)
 
-#### Sonarr (http://localhost:8989)
+**Option 2: If you can't change paths via Web UI:**
+```bash
+# Stop SABnzbd
+docker-compose stop sabnzbd
+
+# Edit config file
+nano /home/Auryn/nas_data/config/sabnzbd/sabnzbd.ini
+
+# Find and change these lines:
+# download_dir = /incomplete-downloads
+# complete_dir = /downloads/complete
+
+# Save (Ctrl+X, Y, Enter) and restart
+docker-compose start sabnzbd
+```
+
+#### Step 3: Prowlarr (http://localhost:9696)
 1. Complete setup wizard
-2. Settings → Media Management:
-   - Root Folder: `/tv`
-3. Settings → Download Clients:
-   - Add SABnzbd:
-     - Host: `localhost` (because it shares Gluetun's network)
+2. **Add Applications** (Settings → Apps → Add Application):
+   - Add **Sonarr**:
+     - Prowlarr Server: `http://sonarr:8989`
+     - API Key: Get from Sonarr → Settings → General → Security
+     - Test and Save
+   - Add **Radarr**:
+     - Prowlarr Server: `http://radarr:7878`
+     - API Key: Get from Radarr → Settings → General → Security
+     - Test and Save
+3. **Add Indexers** (Indexers → Add Indexer):
+   - Search for "Newznab"
+   - Add **NZBGeek**:
+     - URL: `https://api.nzbgeek.info`
+     - API Key: From your NZBGeek account
+     - Test and Save
+   - Add other indexers (SceneNZB, etc.)
+4. Prowlarr will **automatically sync** all indexers to Sonarr and Radarr! ✨
+
+#### Step 4: Sonarr (http://localhost:8989)
+1. Complete setup wizard
+2. **Settings → Media Management**:
+   - Click **Add Root Folder**
+   - Enter: `/tv`
+   - **IMPORTANT**: Make sure it's `/tv` NOT `/downloads/complete`
+   - Enable **Rename Episodes**
+3. **Settings → Download Clients**:
+   - Enable **Completed Download Handling** ✅
+   - Click **Add Download Client** → **SABnzbd**:
+     - Name: SABnzbd
+     - Host: `localhost`
      - Port: `8080`
+     - API Key: Get from SABnzbd → Settings → General → API Key
      - Category: `tv`
-4. Settings → Indexers:
-   - Add your indexers (requires API keys)
+     - Test and Save
+4. **Indexers**: Already added by Prowlarr (check Settings → Indexers)
 
-#### Radarr (http://localhost:7878)
+#### Step 5: Radarr (http://localhost:7878)
 1. Complete setup wizard
-2. Settings → Media Management:
-   - Root Folder: `/movies`
-3. Settings → Download Clients:
-   - Add SABnzbd:
-     - Host: `localhost` (because it shares Gluetun's network)
+2. **Settings → Media Management**:
+   - Click **Add Root Folder**
+   - Enter: `/movies`
+   - **CRITICAL**: Make sure it's `/movies` NOT `/downloads/complete`
+   - Enable **Rename Movies**
+3. **Settings → Download Clients**:
+   - Enable **Completed Download Handling** ✅
+   - Click **Add Download Client** → **SABnzbd**:
+     - Name: SABnzbd
+     - Host: `localhost`
      - Port: `8080`
+     - API Key: Get from SABnzbd → Settings → General → API Key
      - Category: `movies`
-4. Settings → Indexers:
-   - Add your indexers (requires API keys)
+     - Test and Save
+4. **Indexers**: Already added by Prowlarr (check Settings → Indexers)
 
-#### Jellyseerr (http://localhost:5055)
-1. Connect to Jellyfin:
+#### Step 6: Jellyseerr (http://localhost:5055)
+1. **Connect to Jellyfin**:
    - URL: `http://jellyfin:8096`
-   - Sign in with Jellyfin admin account
-2. Connect to Sonarr:
-   - URL: `http://gluetun:8989` (Sonarr is behind Gluetun)
-   - API Key: Get from Sonarr → Settings → General
-3. Connect to Radarr:
-   - URL: `http://gluetun:7878` (Radarr is behind Gluetun)
-   - API Key: Get from Radarr → Settings → General
+   - Sign in with your Jellyfin admin account
+   - Import Jellyfin libraries
+2. **Settings → Services → Radarr**:
+   - Server: `http://gluetun:7878` (or try `http://radarr:7878` if that doesn't work)
+   - API Key: Get from Radarr → Settings → General → Security
+   - **Default Quality Profile**: Select one (e.g., "Any", "HD-1080p")
+   - **Default Root Folder**: Select `/movies` (CRITICAL!)
+   - **Minimum Availability**: "Released"
+   - Test and Save
+3. **Settings → Services → Sonarr**:
+   - Server: `http://gluetun:8989` (or try `http://sonarr:8989` if that doesn't work)
+   - API Key: Get from Sonarr → Settings → General → Security
+   - **Default Quality Profile**: Select one
+   - **Default Root Folder**: Select `/tv` (CRITICAL!)
+   - Test and Save
+
+#### Step 7: Test the Complete Workflow
+1. Go to Jellyseerr
+2. Search for a popular movie (e.g., "The Matrix")
+3. Click **Request**
+4. Watch the workflow:
+   - Check Radarr → Activity → Queue (should appear)
+   - Check SABnzbd (should start downloading)
+   - Wait for download to complete
+   - Radarr should auto-import to `/movies/`
+   - Jellyfin should show the movie (may need to scan library)
+
+**If movies get stuck in `/downloads/complete`:**
+- Verify **Completed Download Handling** is enabled in Radarr
+- Check file permissions: `sudo chown -R 1000:10 /home/Auryn/nas_data/downloads/`
+- Use Manual Import: Radarr → Movies → Manual Import → `/downloads/complete`
 
 ## How It Works
 
@@ -279,11 +365,105 @@ rm -rf /Volumes/personal_folder/nas_data/
 
 ## Next Steps
 
-1. Configure Usenet provider in SABnzbd
-2. Add indexers to Sonarr and Radarr (you'll need indexer API keys)
-3. Set up quality profiles in Sonarr/Radarr
-4. Import existing media if you have any
-5. Start requesting media through Jellyseerr!
+### Required Setup (To Make Downloads Work)
+
+1. **Sign up for Usenet Provider** (choose one):
+   - **EWEKA** (recommended): €2.50/month via promo link: https://www.eweka.nl/en/landing/promo-deal-evm-e
+   - **Newshosting**: €12.95/month (faster, more reliable)
+
+2. **Sign up for Usenet Indexer**:
+   - **SceneNZB** (recommended): €15/year - Good for English/German content
+   - Free alternatives: NZBGeek, DrunkenSlug, NZBFinder
+
+3. **Configure SABnzbd**:
+   - Add Usenet provider credentials
+   - Download test file (SABnzbd provides legal test downloads)
+   - **Verify VPN is working**: Check that SABnzbd shows your VPN IP, not your real IP
+   - Look under Status → Interface Options for the IP address
+
+4. **Configure Prowlarr** (Centralized Indexer Manager):
+   - Go to http://your-nas-ip:9696
+   - Settings → Apps → Add Application
+   - Add Sonarr: `http://sonarr:8989` (API key from Sonarr → Settings → General)
+   - Add Radarr: `http://radarr:7878` (API key from Radarr → Settings → General)
+   - Indexers → Add Indexer
+   - Add NZBGeek (URL: `https://api.nzbgeek.info`, API key from NZBGeek)
+   - Add other indexers (SceneNZB, etc.)
+   - Prowlarr will automatically sync all indexers to Sonarr and Radarr!
+
+5. **Configure Sonarr**:
+   - Add download client: SABnzbd at `localhost:8080`
+   - Set up quality profiles (see German Dual Language guide below)
+   - Indexers are auto-added by Prowlarr ✨
+
+6. **Configure Radarr**:
+   - Add download client: SABnzbd at `localhost:8080`
+   - Set up quality profiles (see German Dual Language guide below)
+   - Indexers are auto-added by Prowlarr ✨
+
+7. **Connect Jellyseerr**:
+   - Connect to Jellyfin: `http://jellyfin:8096`
+   - Connect to Sonarr: `http://gluetun:8989` (via VPN)
+   - Connect to Radarr: `http://gluetun:7878` (via VPN)
+
+8. **Test the complete workflow**:
+   - Request something in Jellyseerr
+   - Watch it appear in Sonarr/Radarr
+   - Monitor download in SABnzbd
+   - See it appear in Jellyfin when complete
+
+## Essential Resources
+
+### Must-Read Guides
+
+1. **Usenet Beginner Guide** (START HERE)
+   - https://github.com/PCJones/usenet-guide
+   - Comprehensive guide to understanding and setting up Usenet
+
+2. **Trash Guides** (CRITICAL)
+   - https://trash-guides.info/
+   - Industry-standard guide for *arr suite setup
+   - **File Structure**: https://trash-guides.info/File-and-Folder-Structure/
+   - Quality profiles, naming conventions, best practices
+
+3. **German Dual Language Guide**
+   - https://github.com/PCJones/radarr-sonarr-german-dual-language/blob/main/GERMAN_DUAL_LANGUAGE_GUIDE_GER.md
+   - How to set up quality and language profiles for German/English content
+
+4. **Servarr Wiki**
+   - https://wiki.servarr.com/
+   - Official documentation for Sonarr, Radarr, and related tools
+   - Active Discord community for support
+
+### Recommended Services
+
+**Usenet Providers:**
+- EWEKA: €2.50/month (promo link above) - Cheapest option
+- Newshosting: €12.95/month - Fast and reliable
+
+**Usenet Indexers:**
+- SceneNZB: €15/year - Excellent for English and German content
+- NZBGeek, DrunkenSlug, NZBFinder - Free alternatives to try first
+
+**iOS/Apple TV Apps:**
+- Infuse: Native iOS/tvOS app for Jellyfin (better than official Jellyfin app)
+  - Enable iCloud sync and cloud backup for smooth user switching
+  - Install Jellyfin Infuse sync plugin (separate repo required)
+
+### Optional Enhancements
+
+**Additional *arr Suite Tools:**
+- **Bazarr**: Automatic subtitle downloads
+- **Readarr**: eBook/audiobook management
+- **Lidarr**: Music management
+
+**Monitoring & Management:**
+- **Uptime Kuma**: Monitor all services uptime
+- **Beszel**: System monitoring
+- **Authentik**: SSO provider (requires reverse proxy + domain)
+
+**Backup:**
+- **Duplicacy**: Offsite backups (Hetzner, Backblaze, etc.)
 
 ## Support
 

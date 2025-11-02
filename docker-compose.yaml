@@ -95,6 +95,19 @@ services:
     depends_on:
       - gluetun
 
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    environment:
+      - PUID=1000
+      - PGID=10
+      - TZ=Europe/London
+    ports:
+      - 9696:9696
+    volumes:
+      - ${DATA_PATH:-/home/Auryn/nas_data}/config/prowlarr:/config
+    restart: unless-stopped
+
   gluetun:
     image: qmcgaw/gluetun
     container_name: gluetun
