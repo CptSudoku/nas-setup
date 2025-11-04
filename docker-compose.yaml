@@ -14,7 +14,7 @@ services:
   jellyfin:
     image: jellyfin/jellyfin
     container_name: jellyfin
-    user: 1000:10
+    user: ${PUID:-1000}:${PGID:-10}
     ports:
       - 8096:8096/tcp
       - 7359:7359/udp
@@ -30,83 +30,105 @@ services:
       - /dev/dri:/dev/dri
     restart: 'unless-stopped'
     environment:
-      - JELLYFIN_PublishedServerUrl=http://192.168.1.100:8096
-      - TZ=Europe/London
+      - JELLYFIN_PublishedServerUrl=http://${SERVER_IP:-192.168.1.100}:8096
+      - TZ=${TZ:-Europe/London}
     extra_hosts:
       - 'host.docker.internal:host-gateway'
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8096/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
   jellyseerr:
     image: fallenbagel/jellyseerr:latest
     container_name: jellyseerr
     environment:
       - LOG_LEVEL=debug
-      - TZ=Europe/London
+      - TZ=${TZ:-Europe/London}
     ports:
       - 5055:5055
     volumes:
       - ${DATA_PATH:-/home/Auryn/nas_data}/config/jellyseerr:/app/config
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5055/api/v1/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
   sonarr:
     image: lscr.io/linuxserver/sonarr:latest
     container_name: sonarr
     network_mode: "service:gluetun"
     environment:
-      - PUID=1000
-      - PGID=10
-      - TZ=Europe/London
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-10}
+      - TZ=${TZ:-Europe/London}
     volumes:
       - ${DATA_PATH:-/home/Auryn/nas_data}/config/sonarr:/config
       - ${DATA_PATH:-/home/Auryn/nas_data}/media/tv:/tv
       - ${DATA_PATH:-/home/Auryn/nas_data}/downloads:/downloads
     restart: unless-stopped
     depends_on:
-      - gluetun
+      gluetun:
+        condition: service_healthy
 
   radarr:
     image: lscr.io/linuxserver/radarr:latest
     container_name: radarr
     network_mode: "service:gluetun"
     environment:
-      - PUID=1000
-      - PGID=10
-      - TZ=Europe/London
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-10}
+      - TZ=${TZ:-Europe/London}
     volumes:
       - ${DATA_PATH:-/home/Auryn/nas_data}/config/radarr:/config
       - ${DATA_PATH:-/home/Auryn/nas_data}/media/movies:/movies
       - ${DATA_PATH:-/home/Auryn/nas_data}/downloads:/downloads
     restart: unless-stopped
     depends_on:
-      - gluetun
+      gluetun:
+        condition: service_healthy
 
   sabnzbd:
     image: lscr.io/linuxserver/sabnzbd:latest
     container_name: sabnzbd
     network_mode: "service:gluetun"
     environment:
-      - PUID=1000
-      - PGID=10
-      - TZ=Europe/London
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-10}
+      - TZ=${TZ:-Europe/London}
     volumes:
       - ${DATA_PATH:-/home/Auryn/nas_data}/config/sabnzbd:/config
       - ${DATA_PATH:-/home/Auryn/nas_data}/downloads/incomplete:/incomplete-downloads
       - ${DATA_PATH:-/home/Auryn/nas_data}/downloads:/downloads
+      - ./config-templates/sabnzbd.ini:/config-template/sabnzbd.ini:ro
     restart: unless-stopped
     depends_on:
-      - gluetun
+      gluetun:
+        condition: service_healthy
 
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:latest
     container_name: prowlarr
     environment:
-      - PUID=1000
-      - PGID=10
-      - TZ=Europe/London
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-10}
+      - TZ=${TZ:-Europe/London}
     ports:
       - 9696:9696
     volumes:
       - ${DATA_PATH:-/home/Auryn/nas_data}/config/prowlarr:/config
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9696/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
   gluetun:
     image: qmcgaw/gluetun
@@ -134,9 +156,15 @@ services:
       - OPENVPN_USER=${NORDVPN_SERVICE_USERNAME}
       - OPENVPN_PASSWORD=${NORDVPN_SERVICE_PASSWORD}
       # Timezone for accurate log times
-      - TZ=Europe/London
+      - TZ=${TZ:-Europe/London}
       # Server list updater
       # See https://github.com/qdm12/gluetun-wiki/blob/main/setup/servers.md#update-the-vpn-servers-list
       - UPDATER_PERIOD=24h
       - SERVER_COUNTRIES=Netherlands
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "https://google.com"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45s

@@ -39,35 +39,24 @@ The directory structure on your NAS server (default: `/home/Auryn/nas_data/`):
 
 **Note:** If you're accessing via SMB (e.g., `/Volumes/personal_folder/`), that's just a mount point. The actual server path is `/home/Auryn/nas_data/`.
 
-## Setup Instructions
+## Quick Setup Guide
 
-### 0. Create Directory Structure on Server
+> **🚀 NEW: Automated Setup!** Most configuration is now automated. You only need to fill in the `.env` file and run one script!
 
-First, ensure the directory structure exists on your server. SSH into your NAS and run:
+### Step 1: Prerequisites
 
-```bash
-mkdir -p /home/Auryn/nas_data/{config/{jellyfin,jellyseerr,sonarr,radarr,sabnzbd,gluetun},cache/jellyfin,media/{movies,tv},downloads/{complete,incomplete}}
-```
-
-Verify the structure was created:
-```bash
-tree -L 3 /home/Auryn/nas_data
-```
-
-Fix permissions:
-```bash
-sudo chown -R $(id -u):$(id -g) /home/Auryn/nas_data
-```
-
-### 1. Setup Docker Permissions
-
-Add your user to the docker group so you can run docker commands without sudo:
+Run the included setup script to create directories and configure permissions:
 
 ```bash
-sudo usermod -aG docker $USER
+./setup-permissions.sh
 ```
 
-**Important:** Log out and log back in via SSH for this change to take effect:
+This will:
+- Create the directory structure on your server
+- Set up proper file permissions (PUID/PGID)
+- Add your user to the docker group if needed
+
+**Important:** If the script adds you to the docker group, log out and back in for changes to take effect:
 
 ```bash
 exit
@@ -75,54 +64,156 @@ exit
 ssh Auryn@your-nas-ip
 ```
 
-Verify docker access works:
-```bash
-docker ps
-```
+### Step 2: Configure Environment Variables
 
-If this works without `sudo`, you're ready to continue!
-
-### 2. Configure Base Path (Optional)
-
-The default data path is `/home/Auryn/nas_data/`. To change it, edit the `.env` file:
+Edit the `.env` file and fill in your credentials:
 
 ```bash
 nano .env
 ```
 
-Change the `DATA_PATH` variable to your preferred location:
-```
-DATA_PATH=/your/custom/path
-```
-
-### 3. Configure NordVPN Service Credentials
-
-**IMPORTANT:** You need **Service Credentials** (username/password), NOT the access token!
-
-Edit the `.env` file and add your NordVPN service credentials:
+**Required Configuration:**
 
 ```bash
-nano .env
+# =============================================================================
+# Data Path - Change if you want a different location
+# =============================================================================
+DATA_PATH=/home/Auryn/nas_data
+
+# =============================================================================
+# NordVPN Service Credentials (REQUIRED)
+# =============================================================================
+# Get from: https://my.nordaccount.com/dashboard/nordvpn/
+# Click "Set up NordVPN manually" → "Service credentials"
+NORDVPN_SERVICE_USERNAME=your_service_username
+NORDVPN_SERVICE_PASSWORD=your_service_password
+
+# =============================================================================
+# Usenet Provider Credentials (REQUIRED for downloads to work)
+# =============================================================================
+SABNZBD_USENET_HOST=eunews.frugalusenet.com  # Your provider's hostname
+SABNZBD_USENET_PORT=563                       # Usually 563 (SSL) or 119
+SABNZBD_USENET_USER=your_usenet_username
+SABNZBD_USENET_PASS=your_usenet_password
+
+# =============================================================================
+# Indexer Credentials (OPTIONAL - can add manually later)
+# =============================================================================
+NZBGEEK_ENABLED=true
+NZBGEEK_API_KEY=your_api_key
+NZBGEEK_USERNAME=your_username
+
+# =============================================================================
+# System Configuration (Optional - defaults should work)
+# =============================================================================
+PUID=1000
+PGID=10
+TZ=Europe/London
+SERVER_IP=192.168.1.100  # Change to your server's IP
 ```
 
-1. Go to https://my.nordaccount.com/dashboard/nordvpn/
-2. Click **"Set up NordVPN manually"**
-3. Scroll down to find **"Service credentials"** section (NOT "Access token")
-4. You'll see a username (looks like: `aBcDeFgHiJkLmNoPqRsTuV`) and password
-5. Copy those values and set them in `.env`:
-   ```
-   NORDVPN_SERVICE_USERNAME=your_service_username
-   NORDVPN_SERVICE_PASSWORD=your_service_password
-   ```
+**Notes:**
+- **NordVPN credentials**: Use Service Credentials (NOT access token or account login)
+- **Usenet provider**: Sign up for a Usenet provider like EWEKA (€2.50/month) or Newshosting
+- **Indexers**: Get free accounts at NZBGeek, DrunkenSlug, or paid SceneNZB (€15/year)
+- Don't have credentials yet? See "Required Setup" section below
 
-**Note:**
-- Service credentials are different from your NordVPN account login
-- These are specifically for manual OpenVPN/IKEv2 setup
-- The "Access Token" is for apps/API and won't work with Gluetun
+### Step 3: Start Services
 
-### 4. (Optional) Customize Configuration
+```bash
+# Start all services in the background
+docker-compose up -d
 
-If you need to change the VPN server location, edit `docker-compose.yaml`:
+# View logs to monitor startup
+docker-compose logs -f
+
+# Check that all services are healthy (wait ~30 seconds)
+docker-compose ps
+```
+
+### Step 4: Automated Configuration
+
+Once all services are healthy (check with `docker-compose ps`), run the automated configuration script:
+
+```bash
+./configure-services.sh
+```
+
+This script will automatically:
+- ✅ Configure SABnzbd with your Usenet provider
+- ✅ Extract API keys from all services
+- ✅ Connect Prowlarr to Sonarr and Radarr
+- ✅ Connect Sonarr and Radarr to SABnzbd
+- ✅ Add root folders (/tv, /movies) to Sonarr and Radarr
+- ✅ Add NZBGeek indexer to Prowlarr (if configured in .env)
+- ✅ Sync indexers to Sonarr and Radarr automatically
+
+**Progress output example:**
+```
+========================================
+Waiting for Services
+========================================
+ℹ Waiting for Gluetun/VPN to be ready...
+✓ Gluetun/VPN is ready!
+✓ SABnzbd is ready!
+✓ Sonarr is ready!
+...
+========================================
+Step 3: Add Sonarr Root Folder
+========================================
+✓ Sonarr root folder added successfully
+...
+✓ Automated configuration complete!
+```
+
+### Step 5: Manual Setup (Only 2 Steps!)
+
+The automation script handles most configuration, but these steps still require manual setup:
+
+#### 1. Jellyfin Setup (http://localhost:8096)
+- Complete the initial setup wizard
+- Create admin account
+- Add media libraries:
+  - **Movies**: `/media/movies`
+  - **TV Shows**: `/media/tv`
+
+#### 2. Jellyseerr Setup (http://localhost:5055) - Optional
+- Connect to Jellyfin: `http://jellyfin:8096`
+- Sign in with your Jellyfin admin account
+- Import Jellyfin libraries
+- Connections to Sonarr/Radarr are already configured by automation script
+
+### Step 6: Test the Workflow
+
+1. Open Jellyseerr (http://localhost:5055)
+2. Search for a popular movie or TV show
+3. Click **Request**
+4. Monitor the download:
+   - Check SABnzbd: http://localhost:8080 (should start downloading)
+   - Check Radarr/Sonarr: Should show in Activity → Queue
+   - Wait for completion
+   - Media should auto-import to `/movies/` or `/tv/`
+   - Jellyfin should detect it (scan library if needed)
+
+**🎉 Setup complete!**
+
+---
+
+## Advanced Configuration (Optional)
+
+### Verify VPN Connection
+
+Check that Gluetun connected successfully:
+
+```bash
+docker-compose logs gluetun | grep "ip"
+```
+
+You should see your VPN IP address, not your real IP.
+
+### Change VPN Server Location
+
+Edit `docker-compose.yaml`:
 
 ```yaml
 gluetun:
@@ -132,29 +223,44 @@ gluetun:
 
 Available countries: https://github.com/qdm12/gluetun-wiki/blob/main/setup/providers/nordvpn.md
 
-### 5. Start the Services
+### Add Additional Indexers
 
-```bash
-# Start all services
-docker-compose up -d
+Even with automation, you may want to add more indexers manually:
 
-# View logs
-docker-compose logs -f
+1. Go to Prowlarr: http://localhost:9696
+2. Indexers → Add Indexer
+3. Search for your indexer (NZBFinder, DrunkenSlug, etc.)
+4. Enter API key and test
+5. Save - it will automatically sync to Sonarr and Radarr!
 
-# View specific service logs
-docker-compose logs -f gluetun
-docker-compose logs -f jellyfin
-```
+---
 
-### 6. Verify VPN Connection
+## What Changed? (Automated vs Manual)
 
-Check that Gluetun connected successfully:
+**Previously (Manual - 7 steps):**
+1. ❌ Manually configure SABnzbd Usenet provider in web UI
+2. ❌ Manually copy-paste API keys between services
+3. ❌ Manually add Prowlarr → Sonarr connection
+4. ❌ Manually add Prowlarr → Radarr connection
+5. ❌ Manually add Sonarr → SABnzbd download client
+6. ❌ Manually add Radarr → SABnzbd download client
+7. ❌ Manually add root folders to Sonarr/Radarr
 
-```bash
-docker-compose logs gluetun | grep "ip"
-```
+**Now (Automated - 1 command):**
+- ✅ All the above configured automatically with `./configure-services.sh`
+- ⏱️ **Saves ~30-45 minutes of manual configuration**
 
-You should see your VPN IP address, not your real IP.
+**Still Manual (Can't be automated):**
+- Jellyfin admin account creation (security requirement)
+- Jellyfin library setup (user preference)
+- External service credentials (Usenet, indexers, VPN)
+
+---
+
+## Old Manual Setup Instructions
+
+<details>
+<summary>Click here if you want to set up everything manually (not recommended)</summary>
 
 ### 7. Initial Configuration (After `docker-compose up -d`)
 
@@ -473,3 +579,5 @@ rm -rf /Volumes/personal_folder/nas_data/
 - Radarr: https://wiki.servarr.com/radarr
 - SABnzbd: https://sabnzbd.org/wiki/
 - Gluetun: https://github.com/qdm12/gluetun-wiki
+
+</details>
