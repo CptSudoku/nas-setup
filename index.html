@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NAS Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial Black', 'Arial Bold', Gadget, sans-serif;
+            background-color: #1a1a1a;
+            padding: 40px 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            text-transform: uppercase;
+            margin-bottom: 50px;
+            color: #fff;
+            text-shadow: 4px 4px 0px #ff6b6b;
+            letter-spacing: -2px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+
+        .card {
+            background: #fff;
+            border: 5px solid #fff;
+            padding: 30px;
+            position: relative;
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            box-shadow: 8px 8px 0px #fff;
+        }
+
+        .card:hover {
+            transform: translate(-4px, -4px);
+            box-shadow: 12px 12px 0px #fff;
+        }
+
+        .card.jellyfin {
+            background: #ffd93d;
+        }
+
+        .card.jellyseerr {
+            background: #6bcf7f;
+        }
+
+        .card.sonarr {
+            background: #4ecdc4;
+        }
+
+        .card.radarr {
+            background: #ff6b9d;
+        }
+
+        .card.sabnzbd {
+            background: #c44dff;
+        }
+
+        .card.prowlarr {
+            background: #ff8c42;
+        }
+
+        .card.gluetun {
+            background: #95e1d3;
+        }
+
+        .card-title {
+            font-size: 2rem;
+            text-transform: uppercase;
+            margin-bottom: 15px;
+            color: #000;
+            letter-spacing: -1px;
+        }
+
+        .card-description {
+            font-family: Arial, sans-serif;
+            font-weight: bold;
+            font-size: 0.95rem;
+            margin-bottom: 20px;
+            color: #000;
+            line-height: 1.4;
+        }
+
+        .card-link {
+            display: inline-block;
+            background: #000;
+            color: #fff;
+            padding: 15px 30px;
+            text-decoration: none;
+            text-transform: uppercase;
+            font-size: 1rem;
+            font-weight: bold;
+            border: 3px solid #000;
+            transition: all 0.2s;
+            letter-spacing: 1px;
+        }
+
+        .card-link:hover {
+            background: #fff;
+            color: #000;
+            transform: translate(2px, 2px);
+        }
+
+        .status-badge {
+            position: absolute;
+            top: -15px;
+            right: 20px;
+            background: #1a1a1a;
+            color: #fff;
+            padding: 8px 15px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            border: 3px solid #fff;
+            box-shadow: 4px 4px 0px rgba(255,255,255,0.3);
+        }
+
+        .footer {
+            margin-top: 60px;
+            padding: 30px;
+            background: #fff;
+            border: 5px solid #fff;
+            color: #000;
+            text-align: center;
+            font-size: 1rem;
+            box-shadow: 8px 8px 0px #ff6b6b;
+        }
+
+        .footer a {
+            color: #ff6b6b;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2.5rem;
+                text-shadow: 3px 3px 0px #ff6b6b;
+            }
+
+            .grid {
+                grid-template-columns: 1fr;
+            }
+
+            .card {
+                border: 4px solid #fff;
+                box-shadow: 6px 6px 0px #fff;
+            }
+
+            .card:hover {
+                box-shadow: 8px 8px 0px #fff;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 NAS Dashboard</h1>
+
+        <div class="grid">
+            <div class="card jellyfin">
+                <span class="status-badge">MEDIA</span>
+                <h2 class="card-title">Jellyfin</h2>
+                <p class="card-description">
+                    Your personal media server. Stream movies, TV shows, music, and photos to any device.
+                </p>
+                <a href="http://192.168.178.66:8096" class="card-link" target="_blank">Open Jellyfin →</a>
+            </div>
+
+            <div class="card jellyseerr">
+                <span class="status-badge">REQUESTS</span>
+                <h2 class="card-title">Jellyseerr</h2>
+                <p class="card-description">
+                    Request and manage your media library. Discover new content and track downloads.
+                </p>
+                <a href="http://192.168.178.66:5055" class="card-link" target="_blank">Open Jellyseerr →</a>
+            </div>
+
+            <div class="card sonarr">
+                <span class="status-badge">TV SHOWS</span>
+                <h2 class="card-title">Sonarr</h2>
+                <p class="card-description">
+                    Automated TV show management. Smart PVR for newsgroup and torrent users.
+                </p>
+                <a href="http://192.168.178.66:8989" class="card-link" target="_blank">Open Sonarr →</a>
+            </div>
+
+            <div class="card radarr">
+                <span class="status-badge">MOVIES</span>
+                <h2 class="card-title">Radarr</h2>
+                <p class="card-description">
+                    Automated movie downloads. Monitor multiple RSS feeds and grab, sort, and rename.
+                </p>
+                <a href="http://192.168.178.66:7878" class="card-link" target="_blank">Open Radarr →</a>
+            </div>
+
+            <div class="card sabnzbd">
+                <span class="status-badge">DOWNLOADS</span>
+                <h2 class="card-title">SABnzbd</h2>
+                <p class="card-description">
+                    Usenet download manager. Fast, efficient, and automated binary newsreader.
+                </p>
+                <a href="http://192.168.178.66:8080" class="card-link" target="_blank">Open SABnzbd →</a>
+            </div>
+
+            <div class="card prowlarr">
+                <span class="status-badge">INDEXERS</span>
+                <h2 class="card-title">Prowlarr</h2>
+                <p class="card-description">
+                    Indexer manager. Integrates with your apps to manage all your indexers in one place.
+                </p>
+                <a href="http://192.168.178.66:9696" class="card-link" target="_blank">Open Prowlarr →</a>
+            </div>
+
+            <div class="card gluetun">
+                <span class="status-badge">VPN</span>
+                <h2 class="card-title">Gluetun</h2>
+                <p class="card-description">
+                    VPN client container. Protects your downloads through NordVPN tunnel.
+                </p>
+                <a href="http://192.168.178.66:8888" class="card-link" target="_blank">Proxy Info →</a>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p><strong>NAS MEDIA SERVER</strong> | All services running via Docker Compose</p>
+            <p style="margin-top: 10px; font-size: 0.9rem;">
+                Need help? Check the <a href="https://github.com" target="_blank">documentation</a>
+            </p>
+        </div>
+    </div>
+</body>
+</html>
